@@ -106,24 +106,27 @@ function PreCall({ onPlace }: any) {
     const cust = override || normalizePhone(lead?.phone || phone) || '';
     const web = getWebCreds();
     const okWeb = cfg.staffPhone && cfg.telephony?.provider === 'vobiz' && web.u && web.p;
-    let m = null;
-    // Calls go straight to the customer: the browser (web) call first. The staff-phone route (rings the agent first) is never picked automatically.
+    let m: string | null = null;
     const saved = modeSaved() === 'staffphone' ? null : modeSaved();
     for (const c of ['webphone', saved, 'phone']) {
       if ((c === 'webphone' && okWeb) || (c === 'phone' && cfg.phone)) { m = c; break; }
     }
-    // Other providers (Plivo, Twilio, Exotel, ...) call through the staff phone: it rings the agent, then connects the customer.
-    if (!m && cfg.staffPhone && cfg.telephony?.provider && cfg.telephony.provider !== 'vobiz' && normalizePhone(getAgentPhone() || '')) m = 'staffphone';
-    if (!m) { if (!cfg.reachable || (!cfg.staffPhone && !cfg.phone && !cfg.aiPhone)) m = 'sim'; else return null; }
-    if (m !== 'sim' && !cust) return null;
+    if (!m && cfg.staffPhone && normalizePhone(getAgentPhone())) m = 'staffphone';
+    if (!m && cfg.aiPhone) m = 'aiphone';
+    if (!cust) return null;
     return { mode: m, code: '', phone: cust, autoConsent: !!cfg.transcripts };
   };
   const noNum = !lead || !normalizePhone(lead.phone || '');
   const [askNum, setAskNum] = useState(noNum);
   // Calling already works but this lead has no number: ask for just the number, nothing else.
   const go = () => { const o = (tryAuto as any)(); if (o) onPlace(o); else if (noNum && tryAuto('+910000000000')) setAskNum(true); else setSetup(true); };
-  const callNum = (numN: any) => { if (lead) setLeadPhone(lead.id, numN); const o = tryAuto(numN); if (o) onPlace(o); else { setPhone(numN); setAskNum(false); setSetup(true); } };
-  useEffect(() => { if (cfg && !setup) go(); }, [cfg]); // eslint-disable-line react-hooks/exhaustive-deps
+  const callNum = (numN: any) => {
+    if (lead) setLeadPhone(lead.id, numN);
+    const o = tryAuto(numN);
+    if (o?.mode) onPlace(o);
+    else onPlace({ mode: 'phone', code: '', phone: numN, autoConsent: !!cfg?.transcripts });
+  };
+  useEffect(() => { if (cfg && noNum) setAskNum(true); }, [cfg]); // eslint-disable-line react-hooks/exhaustive-deps
   if (askNum && !setup) return <NumberPrompt lead={lead} first={first} onClose={end} onCall={callNum} />;
   if (!setup) return null;
   return (

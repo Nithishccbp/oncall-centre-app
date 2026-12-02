@@ -154,13 +154,15 @@ function useCallValue() {
       return;
     }
 
+    dispatch({ type: 'START', name });
     const cfg = await loadConfig();
     const web = getWebCreds();
     let mode = 'sim';
 
-    if (cfg.phone) mode = 'phone';
     if (cfg.staffPhone && cfg.telephony?.provider === 'vobiz' && web.u && web.p) mode = 'webphone';
-    if (!cfg.phone && cfg.staffPhone && cfg.telephony?.provider && cfg.telephony.provider !== 'vobiz' && normalizePhone(getAgentPhone())) mode = 'staffphone';
+    else if (cfg.staffPhone && normalizePhone(getAgentPhone())) mode = 'staffphone';
+    else if (cfg.phone) mode = 'phone';
+    else if (cfg.aiPhone) mode = 'aiphone';
 
     dispatch({ type: 'RING', mode, phone, code: '', autoConsent: !!cfg.transcripts });
   }, []);

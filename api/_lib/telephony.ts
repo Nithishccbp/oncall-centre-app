@@ -95,7 +95,10 @@ const vobiz: XmlTelephonyAdapter = {
     const text = (x: CallEvent | undefined): string => (x ? String(x.d || '').slice(0, 200) : '');
     const dial = last('dialresult'); const hang = last('hangup');
     if (hang) return { status: last('answer') ? 'completed' : 'failed', detail: [text(dial), text(hang)].filter(Boolean).join(' | ') };
-    if (dial && /busy|no-?answer|fail|cancel|reject|timeout/i.test(text(dial))) return { status: 'ringing', detail: `Customer leg: ${text(dial)}` };
+    const dialText = text(dial);
+    if (/busy/i.test(dialText)) return { status: 'busy', detail: `Customer leg: ${dialText}` };
+    if (/no-?answer|timeout/i.test(dialText)) return { status: 'no-answer', detail: `Customer leg: ${dialText}` };
+    if (/fail|cancel|reject/i.test(dialText)) return { status: 'failed', detail: `Customer leg: ${dialText}` };
     if (last('answer')) return { status: 'in-progress', detail: text(last('dial')) };
     return { status: 'ringing' };
   },
