@@ -31,7 +31,7 @@ const modes = [
   { id: 'ai', label: 'AI (web)', hint: 'Our AI agent (Avani) phones the person on the customer page.' },
 ];
 
-function NumberPrompt({ lead, first, onClose, onCall, onMore }: any) {
+function NumberPrompt({ lead, first, onClose, onCall }: any) {
   const [txt, setTxt] = useState('');
   const digits = txt.replace(/\D/g, '');
   const n = normalizePhone(txt);
@@ -51,7 +51,6 @@ function NumberPrompt({ lead, first, onClose, onCall, onMore }: any) {
         </div>
         <div className="np__hint">{txt && !ok ? 'Type the full 10-digit mobile number.' : 'Type it once. We remember it for this lead.'}</div>
         <button className="np__go" disabled={!ok} onClick={() => onCall(n)}><i className="ti ti-phone" /> Call {first}</button>
-        <button type="button" className="np__more" onClick={onMore}>More call options</button>
       </div>
     </Modal>
   );
@@ -101,7 +100,7 @@ function PreCall({ onPlace }: any) {
   const first = call.name.split(' ')[0];
   const meta = leadMeta(lead);
   const modeSaved = () => { try { return localStorage.getItem('og_call_mode'); } catch { return null; } };
-  // Pick the best way to call from what is already saved, so the agent goes straight: Place call -> brief -> call.
+  // Pick the best way to call from what is already saved, so the agent goes straight to the call.
   const tryAuto = (override: any) => {
     if (!cfg) return null;
     const cust = override || normalizePhone(lead?.phone || phone) || '';
@@ -119,14 +118,14 @@ function PreCall({ onPlace }: any) {
     if (m !== 'sim' && !cust) return null;
     return { mode: m, code: '', phone: cust, autoConsent: !!cfg.transcripts };
   };
-  const noNum = !!lead && !normalizePhone(lead.phone || '');
-  const [askNum, setAskNum] = useState(false);
+  const noNum = !lead || !normalizePhone(lead.phone || '');
+  const [askNum, setAskNum] = useState(noNum);
   // Calling already works but this lead has no number: ask for just the number, nothing else.
   const go = () => { const o = (tryAuto as any)(); if (o) onPlace(o); else if (noNum && tryAuto('+910000000000')) setAskNum(true); else setSetup(true); };
-  const callNum = (numN: any) => { setLeadPhone(lead!.id, numN); const o = tryAuto(numN); if (o) onPlace(o); else { setPhone(numN); setAskNum(false); setSetup(true); } };
-  useEffect(() => { if (cfg && !lead && !setup) go(); }, [cfg]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (askNum && !setup) return <NumberPrompt lead={lead} first={first} onClose={() => setAskNum(false)} onCall={callNum} onMore={() => { setAskNum(false); setSetup(true); }} />;
-  if (!setup) return lead ? <PrepBrief onReady={go} onBack={end} onChange={() => setSetup(true)} /> : null;
+  const callNum = (numN: any) => { if (lead) setLeadPhone(lead.id, numN); const o = tryAuto(numN); if (o) onPlace(o); else { setPhone(numN); setAskNum(false); setSetup(true); } };
+  useEffect(() => { if (cfg && !setup) go(); }, [cfg]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (askNum && !setup) return <NumberPrompt lead={lead} first={first} onClose={end} onCall={callNum} />;
+  if (!setup) return null;
   return (
     <Modal open onClose={lead ? () => setSetup(false) : end} width={460} flush label="Before you call">
       <div className="pc__head">

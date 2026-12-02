@@ -11,6 +11,7 @@ import { localReview, aiReview } from '../services/practiceReview';
 import { DEMO } from '../data/demo';
 import { buildScript, detectSopSteps, moodOf, nudges, outcomes, sentimentLabel } from '../data/calling';
 import { setAgentCaptions, setMuted, signal, startLiveCall, stopLiveCall } from '../services/liveCall';
+import { getAgentPhone, getWebCreds, loadConfig, normalizePhone } from '../services/phoneCall';
 import { useConsent } from './ConsentContext';
 import { useUi } from './UiContext';
 
@@ -144,7 +145,25 @@ function useCallValue() {
     startPractice({ persona: call.persona, mood: call.mood, lang: call.persona?.lang || 'en', onLine: onLiveLine, onMeter: (m) => setMeter((o: any) => ({ ...(o || {}), ...m, hist: [...((o && o.hist) || []), m.trust].slice(-30) })), onEnd: (m, r) => { showToast(m); if (r) setMeter((o: any) => ({ ...(o || {}), result: r })); dispatch({ type: 'HANGUP_REMOTE' }); }, onError: (m) => showToast(m) });
   }, [call.status, call.mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const startCall = useCallback((name: any) => dispatch({ type: 'START', name }), []);
+  const startCall = useCallback(async (name: any) => {
+    const lead = leadByFirstName(name);
+    const phone = normalizePhone(lead?.phone);
+
+    if (!phone) {
+      dispatch({ type: 'START', name });
+      return;
+    }
+
+    const cfg = await loadConfig();
+    const web = getWebCreds();
+    let mode = 'sim';
+
+    if (cfg.phone) mode = 'phone';
+    if (cfg.staffPhone && cfg.telephony?.provider === 'vobiz' && web.u && web.p) mode = 'webphone';
+    if (!cfg.phone && cfg.staffPhone && cfg.telephony?.provider && cfg.telephony.provider !== 'vobiz' && normalizePhone(getAgentPhone())) mode = 'staffphone';
+
+    dispatch({ type: 'RING', mode, phone, code: '', autoConsent: !!cfg.transcripts });
+  }, []);
   const placeCall = useCallback((opts: any) => dispatch({ type: 'RING', ...(opts || {}) }), []);
   const simulateIncoming = useCallback((name: any) => {
     const pick = name || (leads.length ? leads[Math.floor(Math.random() * leads.length)].name : 'Unknown caller');
