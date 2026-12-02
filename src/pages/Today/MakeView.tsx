@@ -46,11 +46,11 @@ export default function MakeView() {
                 <div className="why">{m.why}</div>
                 <div className="lt">{m.lt[0]}<small>{m.lt[1]}</small></div>
                 <div className="bt">{m.bt[0]}<small>{m.bt[1]}</small></div>
-                <div className="act"><button className="c" onClick={(e) => { e.stopPropagation(); startCall(m.n); }}>Call</button><button className="g">WA</button></div>
+                <div className="act"><button className="c" onClick={(e) => { e.stopPropagation(); startCall(m.n, m.ph); }}>Call</button><button className="g">WA</button></div>
               </div>
             </div>); })}
         </div>
-        <Brief m={D.make[sel]} out={D.out} onCall={() => startCall(D.make[sel].n)} />
+        <Brief m={D.make[sel]} out={D.out} onCall={() => startCall(D.make[sel].n, D.make[sel].ph)} />
       </div>
     </div>
   );

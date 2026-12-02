@@ -1,8 +1,8 @@
 // Data for the Today family of screens (Today, Calls to make, Incoming, Recent) — duplicate data from the product mock.
 // Replace `fetchB2B()` with a real call later: GET {VITE_API_BASE}/today must return B2BData (see docs/TODAY_API.md).
 export type Journey = 'c' | 'l' | 'o' | 't' | 'x';
-export interface MakeRow { g: string; n: string; sc: number; st: string; v: string; why: string; op?: string; path: string[]; lt: [string, string]; bt: [string, string]; brief?: [Journey, string, string, string][]; say?: string[]; ho?: string }
-export interface IncomingRow { k: 'call' | 'chat'; n: string; st: string; v?: string; w?: string; mood?: string; ho?: string; path?: string[]; op?: string; tag?: string }
+export interface MakeRow { ph?: string; g: string; n: string; sc: number; st: string; v: string; why: string; op?: string; path: string[]; lt: [string, string]; bt: [string, string]; brief?: [Journey, string, string, string][]; say?: string[]; ho?: string }
+export interface IncomingRow { ph?: string; k: 'call' | 'chat'; n: string; st: string; v?: string; w?: string; mood?: string; ho?: string; path?: string[]; op?: string; tag?: string }
 /** [time, customer, journey stage, what happened, stars 1-5, SOP %, next step, call length (mins)] */
 export type RecentRow = [string, string, string, string, number, number, string, number];
 export interface B2BData {

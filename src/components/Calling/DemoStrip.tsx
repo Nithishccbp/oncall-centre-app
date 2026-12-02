@@ -21,8 +21,8 @@ export default function DemoStrip() {
         </>
       ) : (
         <>
-          <button disabled={!idle} onClick={() => { navigate('/plan/outgoing'); startCall('Ritu S.'); }}><i className="ti ti-phone" /> In-app call</button>
-          <button disabled={!idle} onClick={() => { navigate('/plan/outgoing'); simulateIncoming('Ritu S.'); }}><i className="ti ti-phone-incoming" /> Phone call</button>
+          <button disabled={!idle} onClick={() => { startCall('Ritu S.'); }}><i className="ti ti-phone" /> In-app call</button>
+          <button disabled={!idle} onClick={() => { simulateIncoming('Ritu S.'); }}><i className="ti ti-phone-incoming" /> Phone call</button>
         </>
       )}
       <button className="demo__shield" aria-label="Consent log" onClick={() => openOverlay('consentlog')}><i className="ti ti-shield-check" /></button>

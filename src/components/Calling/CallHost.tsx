@@ -31,7 +31,7 @@ const modes = [
   { id: 'ai', label: 'AI (web)', hint: 'Our AI agent (Avani) phones the person on the customer page.' },
 ];
 
-function NumberPrompt({ lead, first, onClose, onCall }: any) {
+function NumberPrompt({ lead, first, onClose, onCall, onMore }: any) {
   const [txt, setTxt] = useState('');
   const digits = txt.replace(/\D/g, '');
   const n = normalizePhone(txt);
@@ -51,6 +51,7 @@ function NumberPrompt({ lead, first, onClose, onCall }: any) {
         </div>
         <div className="np__hint">{txt && !ok ? 'Type the full 10-digit mobile number.' : 'Type it once. We remember it for this lead.'}</div>
         <button className="np__go" disabled={!ok} onClick={() => onCall(n)}><i className="ti ti-phone" /> Call {first}</button>
+        <button type="button" className="np__more" onClick={onMore}>More call options</button>
       </div>
     </Modal>
   );
@@ -85,7 +86,7 @@ function PreCall({ onPlace }: any) {
   const [ep, setEp] = useState<any>(getWebCreds());
   const [myPhone, setMyPhone] = useState(getAgentPhone() || user.phone || '');
   const [code, setCode] = useState('');
-  const [phone, setPhone] = useState(lead?.phone || (/^[\d+ ]{8,}$/.test(call.name || '') ? call.name : ''));
+  const [phone, setPhone] = useState(lead?.phone || (call as any).dial || (/^[\d+ ]{8,}$/.test(call.name || '') ? call.name : ''));
   const [cfg, setCfg] = useState<any>(null);
   useEffect(() => { loadConfig().then((c) => { setCfg(c); if (c.staffPhone) setMode('webphone'); else if (!c.phone && !c.aiPhone) setMode('human'); }); }, []);
   const isPhone = ['phone', 'aiphone', 'staffphone', 'webphone'].includes(mode);
@@ -100,35 +101,32 @@ function PreCall({ onPlace }: any) {
   const first = call.name.split(' ')[0];
   const meta = leadMeta(lead);
   const modeSaved = () => { try { return localStorage.getItem('og_call_mode'); } catch { return null; } };
-  // Pick the best way to call from what is already saved, so the agent goes straight to the call.
+  // Pick the best way to call from what is already saved, so the agent goes straight: Place call -> brief -> call.
   const tryAuto = (override: any) => {
     if (!cfg) return null;
     const cust = override || normalizePhone(lead?.phone || phone) || '';
     const web = getWebCreds();
     const okWeb = cfg.staffPhone && cfg.telephony?.provider === 'vobiz' && web.u && web.p;
-    let m: string | null = null;
+    let m = null;
+    // Calls go straight to the customer: the browser (web) call first. The staff-phone route (rings the agent first) is never picked automatically.
     const saved = modeSaved() === 'staffphone' ? null : modeSaved();
     for (const c of ['webphone', saved, 'phone']) {
       if ((c === 'webphone' && okWeb) || (c === 'phone' && cfg.phone)) { m = c; break; }
     }
-    if (!m && cfg.staffPhone && normalizePhone(getAgentPhone())) m = 'staffphone';
-    if (!m && cfg.aiPhone) m = 'aiphone';
-    if (!cust) return null;
+    // Other providers (Plivo, Twilio, Exotel, ...) call through the staff phone: it rings the agent, then connects the customer.
+    if (!m && cfg.staffPhone && cfg.telephony?.provider && cfg.telephony.provider !== 'vobiz' && normalizePhone(getAgentPhone() || '')) m = 'staffphone';
+    if (!m) { if (!cfg.reachable || (!cfg.staffPhone && !cfg.phone && !cfg.aiPhone)) m = 'sim'; else return null; }
+    if (m !== 'sim' && !cust) return null;
     return { mode: m, code: '', phone: cust, autoConsent: !!cfg.transcripts };
   };
-  const noNum = !lead || !normalizePhone(lead.phone || '');
-  const [askNum, setAskNum] = useState(noNum);
+  const noNum = !!lead && !normalizePhone(lead.phone || '');
+  const [askNum, setAskNum] = useState(false);
   // Calling already works but this lead has no number: ask for just the number, nothing else.
   const go = () => { const o = (tryAuto as any)(); if (o) onPlace(o); else if (noNum && tryAuto('+910000000000')) setAskNum(true); else setSetup(true); };
-  const callNum = (numN: any) => {
-    if (lead) setLeadPhone(lead.id, numN);
-    const o = tryAuto(numN);
-    if (o?.mode) onPlace(o);
-    else onPlace({ mode: 'phone', code: '', phone: numN, autoConsent: !!cfg?.transcripts });
-  };
-  useEffect(() => { if (cfg && noNum) setAskNum(true); }, [cfg]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (askNum && !setup) return <NumberPrompt lead={lead} first={first} onClose={end} onCall={callNum} />;
-  if (!setup) return null;
+  const callNum = (numN: any) => { setLeadPhone(lead!.id, numN); const o = tryAuto(numN); if (o) onPlace(o); else { setPhone(numN); setAskNum(false); setSetup(true); } };
+  useEffect(() => { if (cfg && !lead && !setup) go(); }, [cfg]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (askNum && !setup) return <NumberPrompt lead={lead} first={first} onClose={() => setAskNum(false)} onCall={callNum} onMore={() => { setAskNum(false); setSetup(true); }} />;
+  if (!setup) return lead ? <PrepBrief onReady={go} onBack={end} onChange={() => setSetup(true)} /> : null;
   return (
     <Modal open onClose={lead ? () => setSetup(false) : end} width={460} flush label="Before you call">
       <div className="pc__head">
@@ -215,7 +213,7 @@ function Incoming() {
         {practice && <div className="muted">Interested: {call.persona?.product} · an AI customer, nothing is recorded</div>}
         <div className="incall__btns">
           <button className="round decline" onClick={end} aria-label="Decline"><i className="ti ti-phone-off" /></button>
-          <button className="round accept" onClick={() => { navigate('/plan/outgoing'); acceptIncoming(); }} aria-label="Accept"><i className="ti ti-phone" /></button>
+          <button className="round accept" onClick={() => { acceptIncoming(); }} aria-label="Accept"><i className="ti ti-phone" /></button>
         </div>
       </div>
     </Modal>
@@ -243,7 +241,7 @@ export default function CallHost() {
   const { pathname } = useLocation();
   const live = ['ringing', 'consent', 'inCall'].includes(call.status);
 
-  const place = (opts: any) => { if (!pathname.startsWith('/plan')) navigate('/plan/outgoing'); placeCall(opts); };
+  const place = (opts: any) => { placeCall(opts); };
 
   return (
     <>
@@ -256,7 +254,7 @@ export default function CallHost() {
       <ConsentLog />
       <ConsentBar />
       {live && !pathname.startsWith('/plan') && (
-        <button className="call-pill" onClick={() => navigate('/plan/outgoing')}>
+        <button className="call-pill" onClick={() => navigate('/calls/make')}>
           <span className="call-pill__dot" /> {call.name} · {fmtClock(call.seconds)} · Return to call
         </button>
       )}

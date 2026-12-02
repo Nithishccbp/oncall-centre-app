@@ -16,9 +16,6 @@ import Today from './pages/Today/Today';
 import MakeView from './pages/Today/MakeView';
 import IncomingView from './pages/Today/IncomingView';
 import RecentView from './pages/Today/RecentView';
-import OutgoingCalls from './pages/Plan/OutgoingCalls';
-import IncomingCalls from './pages/Plan/IncomingCalls';
-import RecentCalls from './pages/Plan/RecentCalls';
 import PracticePage from './pages/Plan/PracticePage';
 import CalendarPage from './pages/Calendar/CalendarPage';
 import PulseHome from './pages/Pulse/PulseHome';
@@ -44,10 +41,10 @@ export default function App() {
                 <Route path="calls/recent" element={<RecentView />} />
               </Route>
               <Route path="plan" element={<PlanLayout />}>
-                <Route index element={<Navigate to="/plan/outgoing" replace />} />
-                <Route path="outgoing" element={<OutgoingCalls />} />
-                <Route path="incoming" element={<IncomingCalls />} />
-                <Route path="recent" element={<RecentCalls />} />
+                <Route index element={<Navigate to="/calls/make" replace />} />
+                <Route path="outgoing" element={<Navigate to="/calls/make" replace />} />
+                <Route path="incoming" element={<Navigate to="/calls/incoming" replace />} />
+                <Route path="recent" element={<Navigate to="/calls/recent" replace />} />
                 <Route path="practice" element={<PracticePage />} />
               </Route>
               <Route path="calendar" element={<CalendarPage />} />

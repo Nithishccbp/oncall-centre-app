@@ -15,12 +15,12 @@ export default function IncomingView() {
         {groups.map(([k, label]) => (
           <div key={k}><div className="fg" style={k === 'chat' ? { color: '#0E9AA7' } : undefined}>{label}</div>
             {D.inc.map((x, i) => x.k !== k ? null : (
-              <div className="irow" key={x.n + i} onClick={() => startCall(x.n)}>
+              <div className="irow" key={x.n + i} onClick={() => startCall(x.n, x.ph)}>
                 <span style={{ fontSize: 16 }}>{x.k === 'call' ? '☎' : '💬'}</span>
                 <div className="nm"><b>{x.n}{x.v ? ' · ' + x.v : ''}</b>{x.path ? <Path path={x.path} now={x.st} /> : <div className="path"><Stage s={x.st} /></div>}</div>
                 <div className="why">{x.ho ? <><b style={{ color: k === 'chat' ? '#0E9AA7' : '#E8573A' }}>{D.in}</b> {x.ho}</> : x.mood}{x.op && <div className="op">"{x.op}"</div>}</div>
                 <span className={'wait' + (i === 0 ? '' : ' y')} style={{ marginLeft: 0, justifySelf: 'start' }}>{x.w || '—'}</span>
-                <div className="act"><button className="c" onClick={(e) => { e.stopPropagation(); startCall(x.n); }}>{x.k === 'call' ? 'Answer' : 'Take over'}</button></div>
+                <div className="act"><button className="c" onClick={(e) => { e.stopPropagation(); startCall(x.n, x.ph); }}>{x.k === 'call' ? 'Answer' : 'Take over'}</button></div>
               </div>))}
           </div>))}
       </div>
