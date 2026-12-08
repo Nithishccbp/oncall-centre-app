@@ -31,6 +31,10 @@ const modes = [
   { id: 'ai', label: 'AI (web)', hint: 'Our AI agent (Avani) phones the person on the customer page.' },
 ];
 
+const NUMKEY = 'og_lead_numbers';
+const savedNum = (name: string): string => { try { return (JSON.parse(localStorage.getItem(NUMKEY) || '{}') as Record<string, string>)[name] || ''; } catch { return ''; } };
+const saveNum = (name: string, n: string) => { try { const m = JSON.parse(localStorage.getItem(NUMKEY) || '{}') as Record<string, string>; m[name] = n; localStorage.setItem(NUMKEY, JSON.stringify(m)); } catch { /* ignore */ } };
+
 function NumberPrompt({ lead, first, onClose, onCall, onMore }: any) {
   const [txt, setTxt] = useState('');
   const digits = txt.replace(/\D/g, '');
@@ -51,7 +55,7 @@ function NumberPrompt({ lead, first, onClose, onCall, onMore }: any) {
         </div>
         <div className="np__hint">{txt && !ok ? 'Type the full 10-digit mobile number.' : 'Type it once. We remember it for this lead.'}</div>
         <button className="np__go" disabled={!ok} onClick={() => onCall(n)}><i className="ti ti-phone" /> Call {first}</button>
-        <button type="button" className="np__more" onClick={onMore}>More call options</button>
+        {onMore && <button type="button" className="np__more" onClick={onMore}>More call options</button>}
       </div>
     </Modal>
   );
@@ -86,7 +90,7 @@ function PreCall({ onPlace }: any) {
   const [ep, setEp] = useState<any>(getWebCreds());
   const [myPhone, setMyPhone] = useState(getAgentPhone() || user.phone || '');
   const [code, setCode] = useState('');
-  const [phone, setPhone] = useState(lead?.phone || (call as any).dial || (/^[\d+ ]{8,}$/.test(call.name || '') ? call.name : ''));
+  const [phone, setPhone] = useState(lead?.phone || (call as any).dial || savedNum(call.name) || (/^[\d+ ]{8,}$/.test(call.name || '') ? call.name : ''));
   const [cfg, setCfg] = useState<any>(null);
   useEffect(() => { loadConfig().then((c) => { setCfg(c); if (c.staffPhone) setMode('webphone'); else if (!c.phone && !c.aiPhone) setMode('human'); }); }, []);
   const isPhone = ['phone', 'aiphone', 'staffphone', 'webphone'].includes(mode);
@@ -122,11 +126,11 @@ function PreCall({ onPlace }: any) {
   const noNum = !!lead && !normalizePhone(lead.phone || '');
   const [askNum, setAskNum] = useState(false);
   // Calling already works but this lead has no number: ask for just the number, nothing else.
-  const go = () => { const o = (tryAuto as any)(); if (o) onPlace(o); else if (noNum && tryAuto('+910000000000')) setAskNum(true); else setSetup(true); };
-  const callNum = (numN: any) => { setLeadPhone(lead!.id, numN); const o = tryAuto(numN); if (o) onPlace(o); else { setPhone(numN); setAskNum(false); setSetup(true); } };
-  useEffect(() => { if (cfg && !lead && !setup) go(); }, [cfg]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (askNum && !setup) return <NumberPrompt lead={lead} first={first} onClose={() => setAskNum(false)} onCall={callNum} onMore={() => { setAskNum(false); setSetup(true); }} />;
-  if (!setup) return lead ? <PrepBrief onReady={go} onBack={end} onChange={() => setSetup(true)} /> : null;
+  const go = () => { const o = (tryAuto as any)(); if (o) onPlace(o); else if (!lead) { if (!normalizePhone(phone)) setAskNum(true); else setSetup(true); } else if (noNum && tryAuto('+910000000000')) setAskNum(true); else setSetup(true); };
+  const callNum = (numN: any) => { if (lead) setLeadPhone(lead.id, numN); else saveNum(call.name, numN); const o = tryAuto(numN); if (o) onPlace(o); else { setPhone(numN); setAskNum(false); setSetup(true); } };
+  useEffect(() => { if (cfg && !setup) go(); }, [cfg]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (askNum && !setup) return <NumberPrompt lead={lead} first={call.name} onClose={() => { setAskNum(false); if (!lead) end(); }} onCall={callNum} onMore={lead ? () => { setAskNum(false); setSetup(true); } : undefined} />;
+  if (!setup) return null;
   return (
     <Modal open onClose={lead ? () => setSetup(false) : end} width={460} flush label="Before you call">
       <div className="pc__head">
