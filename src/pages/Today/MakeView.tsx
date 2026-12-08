@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { callScript, type Journey, type MakeRow } from '../../data/b2b';
 import { useCall } from '../../context/CallContext';
+import { useNumberOf } from '../../data/leadNumbers';
 import { Path, Stage, fmtAmt, amount, useB2B } from './parts';
 
 const JC: Record<Journey, string> = { c: '#0E9AA7', l: '#2E6B57', o: '#D97706', t: '#64748b', x: '#E8573A' };
@@ -22,7 +23,7 @@ function Brief({ m, out, onCall }: { m: MakeRow; out: string; onCall: () => void
 }
 
 export default function MakeView() {
-  const D = useB2B(); const { startCall } = useCall(); const loc = useLocation();
+  const D = useB2B(); const { startCall } = useCall(); const numOf = useNumberOf(); const loc = useLocation();
   const [sel, setSel] = useState<number>((loc.state as { sel?: number } | null)?.sel ?? 0);
   const [f, setF] = useState('all');
   const F: Record<string, string> = { all: 'All', prom: 'Promised', sunny: D.out + ' tried', hold: 'Price holds', trial: 'Trial check-ins' };
@@ -42,11 +43,11 @@ export default function MakeView() {
               {head && <div className="fg" style={/tried/i.test(m.g) ? { color: '#D97706' } : undefined}>{m.g}{/due/i.test(m.g) ? <em> · promised callbacks first</em> : /tried/i.test(m.g) ? <em> · AI couldn't close these</em> : null}</div>}
               <div className={'row' + (i === sel ? ' sel' : '')} onClick={() => setSel(i)}>
                 <span className={'sc' + (hot ? '' : ' lo')}>{m.sc}</span>
-                <div className="nm"><b>{m.n} · {m.v}</b><Path path={m.path} now={m.st} /></div>
+                <div className="nm"><b>{m.n} · {m.v}</b><div className="ph">📞 {numOf(m.n, m.ph)}</div><Path path={m.path} now={m.st} /></div>
                 <div className="why">{m.why}</div>
                 <div className="lt">{m.lt[0]}<small>{m.lt[1]}</small></div>
                 <div className="bt">{m.bt[0]}<small>{m.bt[1]}</small></div>
-                <div className="act"><button className="c" onClick={(e) => { e.stopPropagation(); startCall(m.n, m.ph); }}>Call</button><button className="g">WA</button></div>
+                <div className="act"><button className="c" onClick={(e) => { e.stopPropagation(); startCall(m.n, numOf(m.n, m.ph) === 'NA' ? undefined : numOf(m.n, m.ph)); }}>Call</button><button className="g">WA</button></div>
               </div>
             </div>); })}
         </div>

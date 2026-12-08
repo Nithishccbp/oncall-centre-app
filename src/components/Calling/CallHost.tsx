@@ -1,5 +1,6 @@
 // Global calling pieces: pre-call SOP check, incoming card, consent gate, wrap-up, rights panel, status bar, DEMO strip, keypad + dial button.
 import { useEffect, useState } from 'react';
+import { savedNumber, saveNumber } from '../../data/leadNumbers';
 import { useLocation, useNavigate } from 'react-router-dom';
 import Modal from '../Modal/Modal';
 import ConsentGate from './ConsentGate';
@@ -30,10 +31,6 @@ const modes = [
   { id: 'human', label: 'Human (web)', hint: 'Real two-way voice with a person on the customer page.' },
   { id: 'ai', label: 'AI (web)', hint: 'Our AI agent (Avani) phones the person on the customer page.' },
 ];
-
-const NUMKEY = 'og_lead_numbers';
-const savedNum = (name: string): string => { try { return (JSON.parse(localStorage.getItem(NUMKEY) || '{}') as Record<string, string>)[name] || ''; } catch { return ''; } };
-const saveNum = (name: string, n: string) => { try { const m = JSON.parse(localStorage.getItem(NUMKEY) || '{}') as Record<string, string>; m[name] = n; localStorage.setItem(NUMKEY, JSON.stringify(m)); } catch { /* ignore */ } };
 
 function NumberPrompt({ lead, first, onClose, onCall, onMore }: any) {
   const [txt, setTxt] = useState('');
@@ -90,7 +87,7 @@ function PreCall({ onPlace }: any) {
   const [ep, setEp] = useState<any>(getWebCreds());
   const [myPhone, setMyPhone] = useState(getAgentPhone() || user.phone || '');
   const [code, setCode] = useState('');
-  const [phone, setPhone] = useState(lead?.phone || (call as any).dial || savedNum(call.name) || (/^[\d+ ]{8,}$/.test(call.name || '') ? call.name : ''));
+  const [phone, setPhone] = useState(lead?.phone || (call as any).dial || savedNumber(call.name) || (/^[\d+ ]{8,}$/.test(call.name || '') ? call.name : ''));
   const [cfg, setCfg] = useState<any>(null);
   useEffect(() => { loadConfig().then((c) => { setCfg(c); if (c.staffPhone) setMode('webphone'); else if (!c.phone && !c.aiPhone) setMode('human'); }); }, []);
   const isPhone = ['phone', 'aiphone', 'staffphone', 'webphone'].includes(mode);
@@ -127,7 +124,7 @@ function PreCall({ onPlace }: any) {
   const [askNum, setAskNum] = useState(false);
   // Calling already works but this lead has no number: ask for just the number, nothing else.
   const go = () => { const o = (tryAuto as any)(); if (o) onPlace(o); else if (!lead) { if (!normalizePhone(phone)) setAskNum(true); else setSetup(true); } else if (noNum && tryAuto('+910000000000')) setAskNum(true); else setSetup(true); };
-  const callNum = (numN: any) => { if (lead) setLeadPhone(lead.id, numN); else saveNum(call.name, numN); const o = tryAuto(numN); if (o) onPlace(o); else { setPhone(numN); setAskNum(false); setSetup(true); } };
+  const callNum = (numN: any) => { if (lead) setLeadPhone(lead.id, numN); else saveNumber(call.name, numN); const o = tryAuto(numN); if (o) onPlace(o); else { setPhone(numN); setAskNum(false); setSetup(true); } };
   useEffect(() => { if (cfg && !setup) go(); }, [cfg]); // eslint-disable-line react-hooks/exhaustive-deps
   if (askNum && !setup) return <NumberPrompt lead={lead} first={call.name} onClose={() => { setAskNum(false); if (!lead) end(); }} onCall={callNum} onMore={lead ? () => { setAskNum(false); setSetup(true); } : undefined} />;
   if (!setup) return null;
